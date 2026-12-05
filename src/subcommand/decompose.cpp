@@ -1,4 +1,5 @@
 #include "decompose.hpp"
+#include "sections.hpp"
 
 // ****************************************************************************************************************************************************** 
 // **** Generic ****
@@ -76,6 +77,7 @@ vector<int> entry_time, exit_time; // for storing the entry and exit time of ver
 vector<int> stack_trace; // for storing the vertices in the stack during dfs traversal
 vector<int> eq_size; // for storing the sizes of equivalent classes
 vector<bool> is_bridge; // whether the edge is a bridge in G_U
+vector<bool> is_bridge_like; // whether the edge is a bridge-like edge in G_U
 vector<pii> possible_hairpins; // for storing possible hairpin's entrance vertex
 vector<pii> valid_panbubbles; // for storing valid panbubbles
 map<pii, vector<pii>> canonical_sese; // for storing the canonical sese pairs in a given class
@@ -371,6 +373,7 @@ void sese(int u, int parent){
         st[key] = parent; // will happen regardless you found something or not
     }
 
+    if(bl[u]->sz == 0 && parent != -1 && parent == dual[u]) is_bridge_like[black_edge_id[u]] = true;
     if(bl[u]-> sz == 0 && can_end){
         is_bridge[black_edge_id[u]] = true;
     }
@@ -834,6 +837,7 @@ void run_decompose(string inputpath, bool use_exact, int minAlleles, bool iWalk)
         {
             remove_brackets.resize(2 * n);
             is_bridge.resize(n);
+            is_bridge_like.assign(n, false);
             bl.clear();
             fill(mark.begin(), mark.end(), false);
             // int backedge_cnt = cnt_gray_edge + 2 * n; // upper bound
@@ -934,64 +938,13 @@ void run_decompose(string inputpath, bool use_exact, int minAlleles, bool iWalk)
             panbubble_end.resize(2 * n, -1); 
             opp_end.resize(2 * n, -1);
             
-            for(const auto &[key, vec] : canonical_sese){
-                int sz = vec.size();
-
-                for(int i = 0; i < sz; ){
-                    bool is_valid = true;
-                    int bub_sz = 0;
-                    
-                    int j = -1, cnt = 0; //, end = min(i + offset, sz);
-                    for(j = i; j < sz; j++){
-                        // printArgs(key.F, key.S, i, j);
-                        
-                        pii rs = {vec[j].F, vec[i].S};
-
-                        if(j != i && dual[vec[j].S] != vec[j - 1].F){
-                            is_valid = false;
-                            break;
-                        }
-
-                        if(!root_leaf_path(rs.F, rs.S))continue;
-
-                        cnt++;
-                        if(cnt > offset){
-                            is_valid = false; 
-                            break;
-                        }
-
-                        is_valid = true;
-
-                        // ** Reinitialisation **
-                        for(int u : considered){
-                            visit_order[u] = visit_order[dual[u]] = -1;
-                            to_chk[black_edge_id[u]] = -1;
-                        }
-                        considered.clear();
-
-                        counter = 0;
-                        
-                        is_valid = mark_nodes(dual[rs.F], rs, 0); // do not add the end points, checking only in one direction
-                    
-                        if(!is_valid)continue;
-
-                        bub_sz = 2 * counter + 2;
-
-                        is_valid &= mark_nodes(dual[rs.S], rs, 1);
-
-                        is_valid &= (counter == 0);
-
-                        if(is_valid){
-                            panbubble_end[rs.F] = panbubble_end[rs.S] = valid_panbubbles.size();
-                            opp_end[rs.F] = rs.S; opp_end[rs.S] = rs.F;
-                            valid_panbubbles.pb(rs);
-                            bubble_size.pb(bub_sz);
-                            i = j + (j == i ? 1 : 0); 
-                            break;
-                        }
-                    }
-                    if(!is_valid || j == sz)i++;
-                }
+            vector<FoundBubble> found = find_panbubbles_sections();
+            for(FoundBubble& fb : found){
+                pii rs = fb.rs;
+                panbubble_end[rs.F] = panbubble_end[rs.S] = valid_panbubbles.size();
+                opp_end[rs.F] = rs.S; opp_end[rs.S] = rs.F;   // read by dfs_nesting
+                valid_panbubbles.pb(rs);
+                bubble_size.pb(fb.size);
             }
 
             // ** Clearing the memory **
