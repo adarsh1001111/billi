@@ -373,7 +373,7 @@ void sese(int u, int parent){
         st[key] = parent; // will happen regardless you found something or not
     }
 
-    if(bl[u]->sz == 0 && parent != -1 && parent == dual[u]) is_bridge_like[black_edge_id[u]] = true;
+    if(bl[u]->sz == 0 && parent != -1 && parent == dual[u] && can_end) is_bridge_like[black_edge_id[u]] = true;
     if(bl[u]-> sz == 0 && can_end){
         is_bridge[black_edge_id[u]] = true;
     }
@@ -838,7 +838,7 @@ void run_decompose(string inputpath, bool use_exact, int minAlleles, bool iWalk)
             remove_brackets.resize(2 * n);
             is_bridge.resize(n);
             is_bridge_like.assign(n, false);
-            bl.clear();
+            bl.assign(2 * n, nullptr); // was bl.clear(): sese() writes bl[u] for every u
             fill(mark.begin(), mark.end(), false);
             // int backedge_cnt = cnt_gray_edge + 2 * n; // upper bound
             
@@ -871,8 +871,7 @@ void run_decompose(string inputpath, bool use_exact, int minAlleles, bool iWalk)
 
             // ** Clearing the memory **
             bl.clear(); remove_brackets.clear(); // visit_time.clear(); 
-            Start.clear(); depth.clear(); 
-            tips.clear();
+            depth.clear(); // Start and tips are still used by the nesting step
         }
         
         // ************************************
